@@ -1,0 +1,113 @@
+# RH EMPLOI Platform Configuration
+
+# UI Configuration
+ui:
+  page_title: "RH EMPLOI Platform"
+  page_icon: "📊"
+  layout: "wide"
+
+# Default parameters
+defaults:
+  retirement_age: 62
+  projection_horizon_years: 5
+
+# Excel schema mapping (column names in source files)
+schema:
+  personnel_sheet: "PERSONNEL"
+  direction_sheet: "DIRECTION"
+  nature_agent_sheet: "NATUREAGENT"
+  
+  # Direct column mapping for your RH.xls structure
+  personnel_columns:
+    matricule: "PERS_MAT_95"
+    date_naissance: "PERS_DATE_NAIS"
+    date_recrutement: "PERS_DATE_REC"
+    direction_code: "PERS_AFFECT_92"
+    nature_agent_code: "PERS_NATURAGENT_93"
+    categorie: "PERS_CATPERS_9"
+    profil: "PERS_NATPERS_9"
+    sexe: "PERS_SEXE_X"
+    etat: "PERS_CET_9"
+  
+  direction_columns:
+    code: "CODE_DIRECTION"
+    libelle: "LIB_DIRECTION"
+  
+  nature_agent_columns:
+    code: "NATAG_CODE_93"
+    libelle: "NATAG_LIB_X50"
+
+# Date format configurations
+date_formats:
+  - "%d/%m/%Y"
+  - "%d-%m-%Y"
+  - "%Y-%m-%d"
+  - "%d.%m.%Y"
+  - "%m/%d/%Y"
+  - "%Y/%m/%d"
+
+# Data cleaning rules
+cleaning:
+  age_min: 16
+  age_max: 75
+  seniority_min: 0
+  seniority_max: 60
+  
+  # Active status filters
+  active_status_values: ["actif", "active", "en activité", "employed"]
+
+# KPI Configuration
+kpi:
+  age_brackets:
+    - [0, 25, "< 25 ans"]
+    - [25, 35, "25-34 ans"]
+    - [35, 45, "35-44 ans"]
+    - [45, 55, "45-54 ans"]
+    - [55, 65, "55-64 ans"]
+    - [65, 150, "> 65 ans"]
+  
+  seniority_brackets:
+    - [0, 2, "< 2 ans"]
+    - [2, 5, "2-5 ans"]
+    - [5, 10, "5-10 ans"]
+    - [10, 20, "10-20 ans"]
+    - [20, 60, "> 20 ans"]
+
+# Projection Configuration
+projection:
+  scenarios:
+    - name: "Sans recrutement"
+      code: "none"
+      description: "Départ naturel, pas de compensation"
+    - name: "Recrutement constant"
+      code: "constant"
+      description: "Compensation des départs"
+    - name: "Recrutement ciblé"
+      code: "targeted"
+      description: "Focus sur certaines catégories"
+  
+  default_recruitment_per_year: 10
+
+# Prediction Configuration
+prediction:
+  model_type: "logistic_regression"
+  test_size: 0.2
+  random_state: 42
+  
+  features:
+    numeric:
+      - age
+      - seniority
+    categorical:
+      - categorie
+      - profil
+      - sexe
+      - direction
+  
+  class_weight: "balanced"
+
+# Export Configuration
+export:
+  date_format: "%d/%m/%Y"
+  decimal_separator: ","
+  thousand_separator: " "
