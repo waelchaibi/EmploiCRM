@@ -12,9 +12,14 @@ class KPICalculator:
     def effectif_total(self) -> int:
         """Total headcount"""
         return len(self.df)
+
+    def _empty(self) -> bool:
+        return len(self.df) == 0
     
     def by_category(self) -> Dict:
         """Distribution by category (Exécution/Maîtrise/Cadre)"""
+        if self._empty():
+            return {'counts': {}, 'percentages': {}}
         counts = self.df['categorie'].value_counts()
         return {
             'counts': counts.to_dict(),
@@ -23,6 +28,8 @@ class KPICalculator:
     
     def by_profile(self) -> Dict:
         """Distribution by profile (Gestion/Technique)"""
+        if self._empty():
+            return {'counts': {}, 'percentages': {}}
         counts = self.df['profil'].value_counts()
         return {
             'counts': counts.to_dict(),
@@ -31,6 +38,8 @@ class KPICalculator:
     
     def by_gender(self) -> Dict:
         """Distribution by gender (M/F)"""
+        if self._empty():
+            return {'counts': {}, 'percentages': {}}
         counts = self.df['sexe'].value_counts()
         return {
             'counts': counts.to_dict(),
@@ -40,6 +49,8 @@ class KPICalculator:
     def age_stats(self) -> Dict:
         """Age statistics"""
         age_data = self.df['age'].dropna()
+        if age_data.empty:
+            return {'mean': float('nan'), 'min': 0, 'max': 0, 'std': 0.0}
         return {
             'mean': round(age_data.mean(), 2),
             'min': int(age_data.min()),
@@ -50,6 +61,8 @@ class KPICalculator:
     def seniority_stats(self) -> Dict:
         """Seniority statistics"""
         sen_data = self.df['seniority'].dropna()
+        if sen_data.empty:
+            return {'mean': float('nan'), 'min': 0.0, 'max': 0.0}
         return {
             'mean': round(sen_data.mean(), 2),
             'min': round(sen_data.min(), 2),
@@ -58,11 +71,15 @@ class KPICalculator:
     
     def by_direction(self) -> Dict:
         """Headcount by direction"""
+        if self._empty():
+            return {}
         counts = self.df['direction'].value_counts()
         return counts.to_dict()
     
     def risk_retirement(self, years: int = 5) -> Dict:
         """Percentage at retirement risk"""
+        if self._empty():
+            return {'count': 0, 'percentage': 0.0}
         retirement_age = self.config.get('defaults', {}).get('retirement_age', 60)
         at_risk = (self.df['age'] + years >= retirement_age).sum()
         return {

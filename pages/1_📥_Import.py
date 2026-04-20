@@ -66,10 +66,24 @@ if uploaded:
                 
                 # Log sample data
                 st.write("**Aperçu données:**")
-                st.dataframe(personnel[['matricule', 'date_naissance', 'date_recrutement']].head(3))
-                
-                # Clean
-                personnel_clean, errors = clean_personnel(personnel, config)
+                preview_cols = ['matricule', 'date_naissance', 'date_recrutement']
+                for c in ('qualification', 'direction_code', 'nature_agent_code'):
+                    if c in personnel.columns:
+                        preview_cols.append(c)
+                st.dataframe(personnel[preview_cols].head(5))
+
+                schema = config['schema']
+                dir_df, _ = rename_columns(
+                    data[schema['direction_sheet']], schema['direction_columns']
+                )
+                nat_df, _ = rename_columns(
+                    data[schema['nature_agent_sheet']], schema['nature_agent_columns']
+                )
+
+                # Clean (+ jointures référentiels)
+                personnel_clean, errors = clean_personnel(
+                    personnel, config, direction_df=dir_df, nature_df=nat_df
+                )
                 
                 st.write(f"**Après nettoyage:** {len(personnel_clean)} enregistrements valides")
                 st.write(f"**Erreurs:** {format_error_summary(errors)}")

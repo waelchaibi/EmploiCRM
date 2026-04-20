@@ -20,6 +20,9 @@ build/
 *.xls
 *.xlsx
 
+# Référence bilan papier locale (optionnel)
+bilan social.pdf
+
 # Local data & outputs (do not commit HR files or generated artifacts)
 data/raw/*
 !data/raw/.gitkeep

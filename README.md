@@ -4,7 +4,7 @@ Application **Streamlit** pour l’analyse des effectifs : import Excel (feuille
 
 ## Prérequis
 
-- **Python 3.10+** (3.11 recommandé)
+- **Python 3.11.x** (64 bits) — recommandé pour correspondre aux versions figées dans `requirements.txt`.
 - Un compte [GitHub](https://github.com) si vous publiez le dépôt
 
 ## Installation
@@ -74,6 +74,7 @@ Le fichier `.gitignore` évite de versionner le dossier **`venv/`**, les caches 
 
 ## Dépannage
 
+- **Erreur Meson / NumPy / « Unknown compiler »** : installez **Python 3.11 (64 bits)** depuis [python.org](https://www.python.org/downloads/releases/) (ex. 3.11.9), activez le lanceur `py`, supprimez le dossier `venv`, puis exécutez : `py -3.11 -m venv venv` et `pip install -r requirements.txt` dans le venv.
 - **Erreur à l’écriture/lecture Parquet** : `pip install pyarrow` (inclus dans `requirements.txt`).
 - **Feuilles Excel manquantes** : vérifier les noms de feuilles attendus dans l’Import et dans `config/config.yml`.
 - **Politique d’exécution PowerShell** (activation du venv) :  

@@ -28,6 +28,10 @@ schema:
     profil: "PERS_NATPERS_9"
     sexe: "PERS_SEXE_X"
     etat: "PERS_CET_9"
+    qualification: "PERS_QUALIF_X45"
+    echelon: "PERS_ECHELAVANC_92"
+    classe: "PERS_CLASAVANC_X"
+    echelon_che: "PERS_CHELONAVANC_92"
   
   direction_columns:
     code: "CODE_DIRECTION"
@@ -36,6 +40,19 @@ schema:
   nature_agent_columns:
     code: "NATAG_CODE_93"
     libelle: "NATAG_LIB_X50"
+
+# Libellés bilan à partir des codes Excel (PERS_CATPERS_9 / PERS_NATPERS_9)
+# Adapter si votre référentiel métier diffère.
+bilan_labels:
+  categorie_codes:
+    "1": "Cadre"
+    "2": "Maîtrise"
+    "4": "Exécution"
+    "5": "Autre"
+  profil_codes:
+    "1": "Personnel de gestion"
+    "2": "Personnel technique"
+    "3": "Autre"
 
 # Date format configurations
 date_formats:
@@ -103,6 +120,7 @@ prediction:
       - profil
       - sexe
       - direction
+      - qualification
   
   class_weight: "balanced"
 

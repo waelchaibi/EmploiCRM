@@ -42,7 +42,15 @@ class RetirementModel:
         if 'sexe' in df.columns:
             gender_dummies = pd.get_dummies(df['sexe'], prefix='sexe')
             X = pd.concat([X, gender_dummies], axis=1)
-        
+
+        if 'direction' in df.columns:
+            dir_dummies = pd.get_dummies(df['direction'], prefix='dir')
+            X = pd.concat([X, dir_dummies], axis=1)
+
+        if 'qualification' in df.columns:
+            qual_dummies = pd.get_dummies(df['qualification'], prefix='qual')
+            X = pd.concat([X, qual_dummies], axis=1)
+
         self.feature_names = X.columns.tolist()
         return X
     
