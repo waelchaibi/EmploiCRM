@@ -17,6 +17,10 @@ def get_data_path(filename: str, is_raw: bool = True) -> Path:
     folder = "raw" if is_raw else "processed"
     return PROJECT_ROOT / "data" / folder / filename
 
+
+def get_processed_dir() -> Path:
+    return PROJECT_ROOT / "data" / "processed"
+
 def get_model_path(filename: str) -> Path:
     """Get path to model file"""
     return PROJECT_ROOT / "models" / filename
@@ -34,6 +38,12 @@ def ensure_project_dirs() -> None:
         PROJECT_ROOT / "outputs",
     ]:
         d.mkdir(parents=True, exist_ok=True)
+    try:
+        from src.db.database import init_db
+
+        init_db()
+    except Exception:
+        pass
 
 # Alias for backward compatibility
 ensure_dirs = ensure_project_dirs

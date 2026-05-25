@@ -1,104 +1,131 @@
 """Page 1 - Import & ETL"""
-import streamlit as st
 import sys
 from pathlib import Path
+
 import pandas as pd
-import logging
+import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.etl.loader import load_excel, rename_columns
-from src.etl.cleaner import clean_personnel
-from src.etl.validator import validate_sheets, format_error_summary
-from src.utils.helpers import load_config, get_data_path, ensure_project_dirs
+from src.auth.session import get_role
+from src.db.imports_repo import list_runs, save_personnel_version
+from src.etl.excel_probe import find_rh_file, save_probe_report
+from src.etl.loader import load_excel
+from src.etl.pipeline import run_etl
+from src.etl.validator import format_error_summary, save_report
+from src.export.exporter import export_xlsx
+from src.ui.page_setup import after_login
+from src.utils.helpers import ensure_project_dirs, get_output_path, load_config
+from src.utils.import_journal import append_import_log
 
 ensure_project_dirs()
-logger = logging.getLogger(__name__)
-
+config = load_config()
 st.set_page_config(page_title="Import", page_icon="📥", layout="wide")
+after_login("import", config)
 st.title("📥 Import & Préparation des Données")
 
-config = load_config()
+schema = config["schema"]
+rh_local = find_rh_file()
 
-st.markdown("""
-Uploadez votre fichier Excel contenant:
-- **PERSONNEL**: données agents
-- **DIRECTION**: référentiel
-- **NATUREAGENT**: référentiel
-""")
+if rh_local:
+    st.info(f"Fichier local : `{rh_local.name}` ({rh_local.stat().st_size // 1024} Ko)")
+    if st.button("Analyser structure (toutes feuilles)"):
+        out = save_probe_report(rh_local)
+        st.success(f"Rapport : `{out.name}`")
 
-uploaded = st.file_uploader("Charger Excel", type=['xls', 'xlsx'])
+st.markdown(
+    "ETL : mapping → dates → **actifs (PERS_CET_9=0)** → qualité → jointures. "
+    "Chaque import est **versionné** en base SQLite."
+)
 
+with st.expander("Historique imports (SQLite)", expanded=False):
+    runs = list_runs(10)
+    if runs:
+        st.dataframe(
+            pd.DataFrame(runs)[
+                ["id", "created_at", "source_file", "rows_out", "is_active", "user_role"]
+            ],
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.caption("Aucun import enregistré.")
+
+col_up, col_run = st.columns([2, 1])
+with col_up:
+    uploaded = st.file_uploader("Charger Excel", type=["xls", "xlsx"])
+with col_run:
+    run_local = rh_local and st.button("ETL sur fichier local", type="secondary")
+
+source_name = None
+file_to_load = None
 if uploaded:
-    # Save uploaded file
+    from src.utils.helpers import get_data_path
+
+    source_name = uploaded.name
     raw_path = get_data_path(uploaded.name, is_raw=True)
-    with open(raw_path, 'wb') as f:
+    with open(raw_path, "wb") as f:
         f.write(uploaded.getbuffer())
-    
-    st.success(f"✅ {uploaded.name} reçu")
-    
+    file_to_load = raw_path
+elif run_local and rh_local:
+    source_name = rh_local.name
+    file_to_load = rh_local
+
+if file_to_load:
+    st.success(f"✅ {source_name} prêt")
     try:
-        # Load and validate
-        data = load_excel(str(raw_path))
-        st.write(f"Feuilles: {list(data.keys())}")
-        
-        # Validate required sheets
-        validation = validate_sheets(list(data.keys()), ['PERSONNEL', 'DIRECTION', 'NATUREAGENT'])
-        
-        if not validation['valid']:
-            st.error(f"❌ Feuilles manquantes: {validation['missing']}")
-            st.stop()
-        
-        # Clean
+        data = load_excel(str(file_to_load))
+        st.write(f"**Feuilles :** {', '.join(data.keys())}")
+        st.metric("Lignes PERSONNEL", len(data.get(schema["personnel_sheet"], [])))
+
         if st.button("Lancer ETL", type="primary"):
-            with st.spinner("Nettoyage..."):
-                # Get column mapping from config
-                col_mapping = config['schema']['personnel_columns']
-                
-                # Rename columns
-                personnel, mapping_errors = rename_columns(data['PERSONNEL'], col_mapping)
-                
-                if mapping_errors['missing_columns']:
-                    st.warning(f"⚠️ Colonnes manquantes: {mapping_errors['missing_columns']}")
-                
-                st.write(f"**Colonnes mappées:** {len(col_mapping)} colonnes")
-                st.write(f"**Avant nettoyage:** {len(personnel)} enregistrements")
-                
-                # Log sample data
-                st.write("**Aperçu données:**")
-                preview_cols = ['matricule', 'date_naissance', 'date_recrutement']
-                for c in ('qualification', 'direction_code', 'nature_agent_code'):
-                    if c in personnel.columns:
-                        preview_cols.append(c)
-                st.dataframe(personnel[preview_cols].head(5))
+            progress = st.progress(0, text="Démarrage…")
+            result = run_etl(data, config, source_filename=source_name or "")
 
-                schema = config['schema']
-                dir_df, _ = rename_columns(
-                    data[schema['direction_sheet']], schema['direction_columns']
+            for i, step in enumerate(result.steps):
+                progress.progress(
+                    (i + 1) / max(len(result.steps), 1),
+                    text=step["name"],
                 )
-                nat_df, _ = rename_columns(
-                    data[schema['nature_agent_sheet']], schema['nature_agent_columns']
-                )
+                icon = "✅" if step["ok"] else "⚠️"
+                st.write(f"{icon} **{step['name']}** — {step['detail']}")
 
-                # Clean (+ jointures référentiels)
-                personnel_clean, errors = clean_personnel(
-                    personnel, config, direction_df=dir_df, nature_df=nat_df
+            progress.empty()
+            if result.mapping_warnings:
+                st.warning(f"Colonnes manquantes : {result.mapping_warnings}")
+            st.markdown(format_error_summary(result.errors))
+
+            if result.rejected is not None and len(result.rejected):
+                st.subheader("Lignes rejetées (extrait)")
+                st.dataframe(result.rejected.head(20), use_container_width=True)
+                rej_path = get_output_path("dernier_rejets.xlsx")
+                export_xlsx(result.rejected, str(rej_path))
+                with open(rej_path, "rb") as f:
+                    st.download_button("Télécharger rejets (Excel)", f, file_name="rapport_rejets.xlsx")
+
+            if result.success and result.personnel_clean is not None:
+                run_id = save_personnel_version(
+                    result.personnel_clean,
+                    source_name or "",
+                    result.errors.get("rows_initial", 0),
+                    result.errors.get("rows_excluded", 0),
+                    user_role=get_role(),
                 )
-                
-                st.write(f"**Après nettoyage:** {len(personnel_clean)} enregistrements valides")
-                st.write(f"**Erreurs:** {format_error_summary(errors)}")
-                
-                if len(personnel_clean) > 0:
-                    # Export
-                    processed_path = get_data_path('personnel_clean.parquet', is_raw=False)
-                    personnel_clean.to_parquet(processed_path)
-                    
-                    st.session_state['personnel_clean'] = personnel_clean
-                    st.success("✅ ETL complété!")
-                else:
-                    st.error("❌ Aucun enregistrement valide après nettoyage!")
-                    
+                st.session_state["personnel_clean"] = result.personnel_clean
+                append_import_log(
+                    {
+                        "file": source_name,
+                        "run_id": run_id,
+                        "rows_out": result.errors.get("rows_final", 0),
+                    }
+                )
+                st.success(f"✅ Import **#{run_id}** enregistré et activé.")
+            else:
+                st.error("❌ Aucun enregistrement valide.")
+
     except Exception as e:
-        st.error(f"❌ Erreur: {e}")
+        st.error(f"❌ Erreur : {e}")
         import traceback
-        st.write(traceback.format_exc())
+
+        with st.expander("Détails"):
+            st.code(traceback.format_exc())

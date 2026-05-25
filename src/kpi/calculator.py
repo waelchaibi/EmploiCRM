@@ -2,6 +2,9 @@
 import pandas as pd
 from typing import Dict
 
+from src.kpi.brackets import distribution_in_brackets
+
+
 class KPICalculator:
     """Calculate all HR EMPLOI indicators"""
     
@@ -81,12 +84,54 @@ class KPICalculator:
         if self._empty():
             return {'count': 0, 'percentage': 0.0}
         retirement_age = self.config.get('defaults', {}).get('retirement_age', 60)
-        at_risk = (self.df['age'] + years >= retirement_age).sum()
+        age = pd.to_numeric(self.df['age'], errors='coerce')
+        at_risk = (age + years >= retirement_age).sum()
         return {
             'count': int(at_risk),
             'percentage': round(at_risk / len(self.df) * 100, 2),
         }
-    
+
+    def aging_index(self) -> Dict:
+        """Indice de vieillissement : part > 40 ans et > 50 ans."""
+        if self._empty() or 'age' not in self.df.columns:
+            return {'over_40': 0, 'over_50': 0, 'pct_40': 0.0, 'pct_50': 0.0}
+        age = pd.to_numeric(self.df['age'], errors='coerce')
+        n = len(self.df)
+        o40 = int((age > 40).sum())
+        o50 = int((age > 50).sum())
+        return {
+            'over_40': o40,
+            'over_50': o50,
+            'pct_40': round(o40 / n * 100, 2),
+            'pct_50': round(o50 / n * 100, 2),
+        }
+
+    def cadre_ratio(self, cat_col: str = 'categorie') -> Dict:
+        """Ratio cadres / non-cadres (libellé ou code contenant 'cadre')."""
+        if self._empty() or cat_col not in self.df.columns:
+            return {'cadres': 0, 'non_cadres': 0, 'ratio': 0.0}
+        s = self.df[cat_col].astype(str).str.lower()
+        cadres = int(s.str.contains('cadre', na=False).sum())
+        n = len(self.df)
+        non = n - cadres
+        return {
+            'cadres': cadres,
+            'non_cadres': non,
+            'ratio': round(cadres / non, 2) if non else float('inf'),
+        }
+
+    def age_distribution(self) -> Dict[str, int]:
+        brackets = self.config.get('kpi', {}).get('age_brackets', [])
+        if not brackets or 'age' not in self.df.columns:
+            return {}
+        return distribution_in_brackets(self.df['age'], brackets)
+
+    def seniority_distribution(self) -> Dict[str, int]:
+        brackets = self.config.get('kpi', {}).get('seniority_brackets', [])
+        if not brackets or 'seniority' not in self.df.columns:
+            return {}
+        return distribution_in_brackets(self.df['seniority'], brackets)
+
     def all_kpis(self) -> Dict:
         """Calculate all KPIs"""
         return {
@@ -99,4 +144,8 @@ class KPICalculator:
             'direction': self.by_direction(),
             'risk_5y': self.risk_retirement(5),
             'risk_3y': self.risk_retirement(3),
+            'aging': self.aging_index(),
+            'cadre_ratio': self.cadre_ratio(),
+            'age_distribution': self.age_distribution(),
+            'seniority_distribution': self.seniority_distribution(),
         }

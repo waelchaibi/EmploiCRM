@@ -28,6 +28,8 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+data/import_log.json
+data/emploi.db
 outputs/*
 !outputs/.gitkeep
 models/*

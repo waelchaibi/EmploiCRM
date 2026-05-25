@@ -112,6 +112,51 @@ def fig_genre_categorie_profil(df: pd.DataFrame) -> plt.Figure:
     return fig
 
 
+def fig_age_pyramid(df: pd.DataFrame, col: str = "age") -> plt.Figure:
+    """Pyramide des âges (tranches 5 ans)."""
+    if col not in df.columns or df[col].dropna().empty:
+        fig, ax = plt.subplots(figsize=(6, 2))
+        ax.text(0.5, 0.5, "Pas de données âge", ha="center", va="center")
+        fig.tight_layout()
+        return fig
+    ages = pd.to_numeric(df[col], errors="coerce").dropna()
+    bins = list(range(20, 71, 5)) + [100]
+    labels = [f"{bins[i]}-{bins[i+1]-1}" for i in range(len(bins) - 1)]
+    counts, _ = np.histogram(ages, bins=bins)
+    y_pos = np.arange(len(labels))
+    fig, ax = plt.subplots(figsize=(8, max(4, len(labels) * 0.35)))
+    ax.barh(y_pos, counts, color="#5c7aea", height=0.7)
+    ax.set_yticks(y_pos)
+    ax.set_yticklabels(labels, fontsize=9)
+    ax.set_xlabel("Effectif")
+    ax.set_title("Pyramide des âges", fontsize=12, pad=10)
+    ax.invert_yaxis()
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    fig.tight_layout()
+    return fig
+
+
+def fig_bracket_bars(distribution: dict, title: str) -> plt.Figure:
+    """Barres verticales pour tranches config (âge ou ancienneté)."""
+    if not distribution:
+        fig, ax = plt.subplots(figsize=(6, 2))
+        ax.text(0.5, 0.5, "Pas de données", ha="center", va="center")
+        fig.tight_layout()
+        return fig
+    labels = list(distribution.keys())
+    vals = list(distribution.values())
+    fig, ax = plt.subplots(figsize=(9, 4))
+    ax.bar(labels, vals, color="#6b9080")
+    ax.set_ylabel("Effectif")
+    ax.set_title(title, fontsize=12, pad=10)
+    plt.setp(ax.get_xticklabels(), rotation=35, ha="right", fontsize=8)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    fig.tight_layout()
+    return fig
+
+
 def fig_qualification_top(df: pd.DataFrame, col: str = "qualification", top: int = 12) -> plt.Figure:
     """Barres horizontales — principales qualifications (PERS_QUALIF)."""
     if col not in df.columns:

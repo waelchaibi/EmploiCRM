@@ -1,0 +1,1 @@
+"""Accès données analytiques."""

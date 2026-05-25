@@ -10,27 +10,45 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.dashboard import bilan_charts, bilan_tables
-from src.dashboard.labels import prepare_bilan_frame
+from src.dashboard.powerbi_embed import render_powerbi_embed
+from src.data.dataset_store import load_active_personnel
 from src.kpi.calculator import KPICalculator
-from src.utils.helpers import get_data_path, load_config
+from src.ui.filters import filter_for_kpi, render_emploi_filters
+from src.ui.page_setup import after_login
+from src.utils.helpers import load_config
+from src.utils.params import get_retirement_age, init_global_params
 
 st.set_page_config(page_title="Dashboard", page_icon="📊", layout="wide")
+config = load_config()
+after_login("dashboard", config)
 st.title("📊 Bilan social — EMPLOI")
 
-config = load_config()
+pbi = config.get("ui", {}).get("powerbi", {})
+if pbi.get("enabled") and pbi.get("embed_url"):
+    st.markdown(f"### {pbi.get('title', 'Bilan social ETAP')}")
+    render_powerbi_embed(
+        pbi["embed_url"],
+        title=pbi.get("title", "Bilan social ETAP"),
+        height=int(pbi.get("height", 620)),
+    )
+    st.caption(
+        "Rapport Power BI — données consolidées. "
+        "Ci-dessous : indicateurs calculés depuis l’import RH (jeu actif)."
+    )
+    st.divider()
+
+init_global_params(config)
+config = {**config, "defaults": {**config["defaults"], "retirement_age": get_retirement_age(config)}}
 
 try:
-    df = pd.read_parquet(get_data_path("personnel_clean.parquet", is_raw=False))
-except Exception:
-    st.error("❌ Importez d'abord un fichier")
+    df = load_active_personnel()
+except FileNotFoundError as e:
+    st.error(str(e))
     st.stop()
 
-df_vis = prepare_bilan_frame(df, config)
-df_kpi = df_vis.copy()
-df_kpi["categorie"] = df_kpi["cat_emp"]
-df_kpi["profil"] = df_kpi["profil_emp"]
-df_kpi["sexe"] = df_kpi["genre_emp"]
-
+st.markdown("### Filtres")
+df_vis, _active_filters = render_emploi_filters(df, config)
+df_kpi = filter_for_kpi(df_vis)
 calc = KPICalculator(df_kpi, config)
 kpis = calc.all_kpis()
 
@@ -56,6 +74,35 @@ with c3:
     st.metric("Ancienneté moyenne", _fmt_sen_mean(kpis["seniority"]["mean"]))
 with c4:
     st.metric("À risque retraite (5 ans)", f"{kpis['risk_5y']['percentage']}%")
+
+ag = kpis.get("aging", {})
+c5, c6, c7 = st.columns(3)
+with c5:
+    st.metric("> 40 ans", f"{ag.get('pct_40', 0)}%")
+with c6:
+    st.metric("> 50 ans", f"{ag.get('pct_50', 0)}%")
+cr = kpis.get("cadre_ratio", {})
+with c7:
+    st.metric("Ratio cadres / non-cadres", cr.get("ratio", "—"))
+
+st.divider()
+st.markdown("### Démographie")
+d1, d2 = st.columns(2)
+with d1:
+    fig_p = bilan_charts.fig_age_pyramid(df_vis)
+    st.pyplot(fig_p, clear_figure=True)
+    plt.close(fig_p)
+with d2:
+    fig_sb = bilan_charts.fig_bracket_bars(
+        kpis.get("seniority_distribution", {}), "Répartition par ancienneté"
+    )
+    st.pyplot(fig_sb, clear_figure=True)
+    plt.close(fig_sb)
+fig_ab = bilan_charts.fig_bracket_bars(
+    kpis.get("age_distribution", {}), "Répartition par tranche d'âge"
+)
+st.pyplot(fig_ab, clear_figure=True)
+plt.close(fig_ab)
 
 st.divider()
 st.markdown("## I. EMPLOI")

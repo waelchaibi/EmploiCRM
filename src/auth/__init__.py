@@ -1,0 +1,1 @@
+"""Authentification démo par rôles."""

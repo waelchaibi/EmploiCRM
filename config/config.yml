@@ -1,23 +1,43 @@
 # RH EMPLOI Platform Configuration
+# Codebooks alignés sur feuille DESCRIPTION + analyse RH.xls (1557 lignes PERSONNEL)
 
-# UI Configuration
 ui:
   page_title: "RH EMPLOI Platform"
   page_icon: "📊"
   layout: "wide"
+  powerbi:
+    enabled: true
+    title: "Bilan social ETAP"
+    embed_url: "https://app.powerbi.com/view?r=eyJrIjoiNTU3MzQ2YWEtMTU4Ny00NjIwLWJlOTMtY2JhYjUzMWRkOTVjIiwidCI6IjEwOGJjODY0LWNkZjUtNGVjMy04YjdjLTRlYjA2YmUxYjQxZCIsImMiOjl9"
+    height: 620
 
-# Default parameters
 defaults:
   retirement_age: 62
   projection_horizon_years: 5
 
-# Excel schema mapping (column names in source files)
+# Toutes les feuilles du classeur (EMPLOI = PERSONNEL + référentiels ; flux = ABSENCE/CONGE plus tard)
+workbook:
+  path_candidates: ["RH.xlsx", "RH.xls"]
+  sheets:
+    personnel: "PERSONNEL"
+    direction: "DIRECTION"
+    nature_agent: "NATUREAGENT"
+    description: "DESCRIPTION"
+    absence: "ABSENCE"
+    conge: "CONGE"
+    nat_abs: "NAT_ABS"
+    theme: "THEME"
+    demande_formation: "DEMANDE_FOR"
+  etl_required:
+    - "PERSONNEL"
+    - "DIRECTION"
+    - "NATUREAGENT"
+
 schema:
   personnel_sheet: "PERSONNEL"
   direction_sheet: "DIRECTION"
   nature_agent_sheet: "NATUREAGENT"
-  
-  # Direct column mapping for your RH.xls structure
+
   personnel_columns:
     matricule: "PERS_MAT_95"
     date_naissance: "PERS_DATE_NAIS"
@@ -32,29 +52,59 @@ schema:
     echelon: "PERS_ECHELAVANC_92"
     classe: "PERS_CLASAVANC_X"
     echelon_che: "PERS_CHELONAVANC_92"
-  
+
   direction_columns:
     code: "CODE_DIRECTION"
     libelle: "LIB_DIRECTION"
-  
+
   nature_agent_columns:
     code: "NATAG_CODE_93"
     libelle: "NATAG_LIB_X50"
 
-# Libellés bilan à partir des codes Excel (PERS_CATPERS_9 / PERS_NATPERS_9)
-# Adapter si votre référentiel métier diffère.
+  # Phase ultérieure — flux RH
+  absence_columns:
+    matricule: "ABS_MAT_95"
+    nature_code: "ABS_NAT_9"
+    date_debut: "ABS_DATE_DEB"
+    date_fin: "ABS_DATE_FIN"
+    nb_jours: "ABS_NBRJOUR_93"
+
+  conge_columns:
+    matricule: "CONG_MAT_95"
+    nature_code: "CONG_NAT_9"
+    date_debut: "CONG_DATE_DEB"
+    date_fin: "CONG_DATE_FIN"
+    nb_jours: "CONG_NBRJOUR_93"
+
+  nat_abs_columns:
+    code: "CODE_ABS"
+    libelle: "LIBELLE_ABS"
+
+# Flux absence / congé — agrégation & forecast
+flux:
+  default_forecast_months: 6
+  default_metric: "total_jours"
+  top_agents: 25
+
+# PERS_CET_9 : 0=actif (636), 1=inactif temporaire (141), 2=inactif (780) — DESCRIPTION
+codebooks:
+  etat:
+    "0": "Actif"
+    "1": "Inactif temporaire"
+    "2": "Inactif"
+
+# PERS_CATPERS_9 : 1=exécution, 2=maîtrise, 4=cadre, 5=exécution/maîtrise — DESCRIPTION
 bilan_labels:
   categorie_codes:
-    "1": "Cadre"
+    "1": "Exécution"
     "2": "Maîtrise"
-    "4": "Exécution"
-    "5": "Autre"
+    "4": "Cadre"
+    "5": "Exécution / Maîtrise"
   profil_codes:
     "1": "Personnel de gestion"
     "2": "Personnel technique"
-    "3": "Autre"
+    "3": "Personnel de gestion"
 
-# Date format configurations
 date_formats:
   - "%d/%m/%Y"
   - "%d-%m-%Y"
@@ -63,17 +113,15 @@ date_formats:
   - "%m/%d/%Y"
   - "%Y/%m/%d"
 
-# Data cleaning rules
 cleaning:
   age_min: 16
   age_max: 75
   seniority_min: 0
   seniority_max: 60
-  
-  # Active status filters
-  active_status_values: ["actif", "active", "en activité", "employed"]
+  # Uniquement PERS_CET_9 = 0 (actif)
+  active_status_values: ["0"]
+  exclude_inactive_temporary: false
 
-# KPI Configuration
 kpi:
   age_brackets:
     - [0, 25, "< 25 ans"]
@@ -82,7 +130,7 @@ kpi:
     - [45, 55, "45-54 ans"]
     - [55, 65, "55-64 ans"]
     - [65, 150, "> 65 ans"]
-  
+
   seniority_brackets:
     - [0, 2, "< 2 ans"]
     - [2, 5, "2-5 ans"]
@@ -90,27 +138,27 @@ kpi:
     - [10, 20, "10-20 ans"]
     - [20, 60, "> 20 ans"]
 
-# Projection Configuration
 projection:
+  # Départs : agents dont âge atteint retirement_age pendant l'année y
   scenarios:
     - name: "Sans recrutement"
       code: "none"
       description: "Départ naturel, pas de compensation"
     - name: "Recrutement constant"
       code: "constant"
-      description: "Compensation des départs"
+      description: "K recrutements par an (paramètre UI)"
     - name: "Recrutement ciblé"
       code: "targeted"
-      description: "Focus sur certaines catégories"
-  
+      description: "Chaque année : recrutement ≥ départs de l'année"
   default_recruitment_per_year: 10
+  direction_top_n: 12
 
-# Prediction Configuration
 prediction:
+  prediction_horizon_years: 5
+  top_risk_list: 20
   model_type: "logistic_regression"
   test_size: 0.2
   random_state: 42
-  
   features:
     numeric:
       - age
@@ -120,11 +168,20 @@ prediction:
       - profil
       - sexe
       - direction
+      - nature_agent
       - qualification
-  
   class_weight: "balanced"
 
-# Export Configuration
+# Rôles (phase 7 — sélection sur page Connexion, sans mot de passe)
+auth:
+  roles:
+    - id: admin_rh
+      label: "Admin RH"
+    - id: analyste_rh
+      label: "Analyste RH"
+    - id: direction
+      label: "Direction (lecture seule)"
+
 export:
   date_format: "%d/%m/%Y"
   decimal_separator: ","
