@@ -71,15 +71,17 @@ with st.expander("Historique des traitements (SQLite)", expanded=False):
 
 c1, c2 = st.columns(2)
 with c1:
-    run_etl = st.button("Lancer l’ETL sur le jeu officiel", type="primary", use_container_width=True)
+    btn_launch_etl = st.button(
+        "Lancer l’ETL sur le jeu officiel", type="primary", use_container_width=True
+    )
 with c2:
-    run_probe = st.button("Analyser la structure Excel", use_container_width=True)
+    btn_analyze = st.button("Analyser la structure Excel", use_container_width=True)
 
-if run_probe:
+if btn_analyze:
     out = save_probe_report(official_path)
     st.success(f"Rapport généré : `{out.name}`")
 
-if run_etl:
+if btn_launch_etl:
     try:
         data = load_excel(str(official_path))
         progress = st.progress(0, text="Démarrage…")
