@@ -53,13 +53,13 @@ Profil : **{role_label()}**
 | Module | Description |
 |--------|-------------|
 | **Connexion** | Admin / Analyste / Direction |
-| **Import** | ETL versionné (SQLite) |
+| **Données RH** | ETL sur `data/raw/RH.xls` uniquement |
 | **Dashboard** | Bilan EMPLOI |
 | **Projection / Prédiction** | Scénarios & risque retraite |
 | **Flux** | Absences & congés + forecast |
 | **Exports** | PDF + Excel |
 
-**Phase 7** : rôles, SQLite, historique multi-imports — ✅
+**Auth** : admin fixe + inscription Analyste / Direction — ✅
 """
 )
 

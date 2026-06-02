@@ -9,7 +9,7 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.dashboard.flux_charts import fig_absence_vs_conge, fig_flux_trend
-from src.etl.excel_probe import find_rh_file
+from src.data.official_dataset import find_rh_file, get_official_filename
 from src.etl.flux import run_flux_etl, save_flux_parquet
 from src.models.flux_forecast import combined_timeline, forecast_monthly
 from src.ui.page_setup import after_login
@@ -41,9 +41,9 @@ cached_abs = proc / "flux_absence_monthly.parquet"
 cached_cong = proc / "flux_conge_monthly.parquet"
 
 if rh_path:
-    st.caption(f"Source : `{rh_path.name}`")
+    st.caption(f"Source officielle : `data/raw/{get_official_filename(config)}`")
 else:
-    st.warning("Aucun RH.xls/xlsx dans `data/raw/`.")
+    st.warning(f"Placez `{get_official_filename(config)}` dans `data/raw/`.")
 
 col_a, col_b = st.columns(2)
 with col_a:

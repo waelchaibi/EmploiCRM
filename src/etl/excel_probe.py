@@ -7,7 +7,8 @@ from typing import Any, Dict
 
 import pandas as pd
 
-from src.utils.helpers import PROJECT_ROOT, get_output_path
+from src.data.official_dataset import find_rh_file as _official_path
+from src.utils.helpers import get_output_path
 
 
 def probe_workbook(path: Path | str) -> Dict[str, Any]:
@@ -39,10 +40,5 @@ def save_probe_report(path: Path | str, out_path: Path | None = None) -> Path:
     return out
 
 
-def find_rh_file() -> Path | None:
-    raw = PROJECT_ROOT / "data" / "raw"
-    for name in ("RH.xlsx", "RH.xls"):
-        p = raw / name
-        if p.exists():
-            return p
-    return None
+def find_rh_file(config=None) -> Path | None:
+    return _official_path(config)

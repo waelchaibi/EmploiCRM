@@ -16,8 +16,12 @@ defaults:
   projection_horizon_years: 5
 
 # Toutes les feuilles du classeur (EMPLOI = PERSONNEL + référentiels ; flux = ABSENCE/CONGE plus tard)
+# Jeu de données unique — pas d'upload ; fichier attendu dans data/raw/
+dataset:
+  official_filename: "RH.xls"
+
 workbook:
-  path_candidates: ["RH.xlsx", "RH.xls"]
+  path_candidates: ["RH.xls"]
   sheets:
     personnel: "PERSONNEL"
     direction: "DIRECTION"
@@ -172,15 +176,16 @@ prediction:
       - qualification
   class_weight: "balanced"
 
-# Rôles (phase 7 — sélection sur page Connexion, sans mot de passe)
+# Authentification — admin fixe ; analyste / direction s'inscrivent
 auth:
-  roles:
-    - id: admin_rh
-      label: "Admin RH"
-    - id: analyste_rh
-      label: "Analyste RH"
-    - id: direction
-      label: "Direction (lecture seule)"
+  admin:
+    username: admin
+    # Changez en production ou utilisez AUTH_ADMIN_PASSWORD dans l'environnement
+    password: "admin123"
+  signup_roles:
+    - analyste_rh
+    - direction
+  min_password_length: 8
 
 export:
   date_format: "%d/%m/%Y"
